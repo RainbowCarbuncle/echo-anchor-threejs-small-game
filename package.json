@@ -1,0 +1,42 @@
+{
+  "name": "echo-anchor",
+  "version": "0.3.0",
+  "private": true,
+  "description": "残响 · 锚点 桌面版",
+  "author": "Echo Anchor",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.echoanchor.game",
+    "productName": "残响锚点",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "index.html",
+      "game.js",
+      "config.js",
+      "story-data.js",
+      "style.css",
+      "scene-art.js",
+      "char3d.js",
+      "main.js",
+      "vendor/**/*",
+      "assets/**/*"
+    ],
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "signAndEditExecutable": false,
+      "artifactName": "EchoAnchor-${version}.exe"
+    }
+  }
+}

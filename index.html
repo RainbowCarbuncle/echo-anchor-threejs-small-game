@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>残响：锚点 · Echo: Anchor | 可玩原型</title>
+<link rel="stylesheet" href="style.css?v=20261210d">
+<style>
+#tip{position:fixed;left:0;top:0;z-index:99999;max-width:270px;padding:8px 10px;border-radius:8px;
+  background:rgba(12,14,20,.97);border:1px solid rgba(190,160,90,.5);color:#e8e2d2;
+  font-size:12px;line-height:1.65;pointer-events:none;box-shadow:0 10px 26px rgba(0,0,0,.6);
+  opacity:0;transition:opacity .16s}
+#tip.on{opacity:1}
+/* ===== 触屏控制（手机适配 / 泽诺尼亚3 风格圆形按键） ===== */
+#touch-layer{position:fixed;inset:0;z-index:30;pointer-events:none;display:none}
+body.touch-mode #touch-layer{display:block}
+#touch-layer.hidden{display:none!important}
+#touch-layer .tbtn,#touch-layer .touch-joy{pointer-events:auto;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#touch-layer *{touch-action:none}
+/* 探索按钮默认隐藏，仅在隐藏界面 / 建造模式时显示 */
+#touch-layer .touch-joy,#touch-layer .touch-cluster,#touch-layer .touch-radial{display:none}
+body.ui-hidden #touch-layer .touch-joy,body.ui-hidden #touch-layer .touch-cluster,
+body.build-mode #touch-layer .touch-joy,body.build-mode #touch-layer .touch-cluster{display:block}
+body.ui-hidden #touch-layer .touch-radial,body.build-mode #touch-layer .touch-radial{display:block}
+/* 触屏模式下隐藏底部键位提示文字，探索时整个底栏让给按钮 */
+body.touch-mode #bottomhud .hud-left{display:none}
+body.touch-mode.ui-hidden #bottomhud,body.touch-mode.build-mode #bottomhud{display:none}
+
+/* 虚拟摇杆（半透明玻璃，与环形菜单统一） */
+.touch-joy{position:fixed;left:calc(20px + env(safe-area-inset-left));bottom:calc(24px + env(safe-area-inset-bottom));width:132px;height:132px;border-radius:50%;
+  background:linear-gradient(160deg,rgba(28,34,48,.42),rgba(10,13,20,.5));
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  border:1px solid rgba(216,198,148,.45);
+  box-shadow:0 8px 24px rgba(0,0,0,.45),inset 0 0 30px rgba(0,0,0,.28)}
+.joy-knob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;
+  background:linear-gradient(160deg,rgba(70,82,108,.72),rgba(18,24,38,.85));
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  border:1px solid rgba(226,206,150,.7);
+  box-shadow:0 4px 14px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.18);
+  transition:transform .05s linear}
+
+/* 玻璃按键：与环形菜单一致（半透明深底 + 细金边 + 彩色图标） */
+.tbtn{position:fixed;width:64px;height:64px;border-radius:18px;border:1px solid rgba(216,198,148,.45);
+  background:linear-gradient(160deg,rgba(28,34,48,.55),rgba(10,13,20,.62));
+  -webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px);
+  color:#e9e3d2;font-size:23px;font-weight:400;line-height:1;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-family:inherit;padding:0;
+  box-shadow:0 6px 18px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.1);
+  -webkit-tap-highlight-color:transparent;transition:transform .08s,box-shadow .08s,border-color .08s}
+.tbtn .ticon{font-size:22px;line-height:1;color:var(--c,#e9e3d2);text-shadow:0 0 10px currentColor}
+.tbtn .tlabel{font-size:9px;line-height:1;letter-spacing:.5px;color:#cfd6e2}
+.tbtn.sm{width:52px;height:52px}
+.tbtn.sm .ticon{font-size:19px}
+.tbtn:active,.tbtn.on{transform:scale(.93);border-color:rgba(255,228,160,.95);
+  box-shadow:0 0 18px rgba(255,214,130,.55),inset 0 1px 0 rgba(255,255,255,.16)}
+/* 主按键位置与配色（--c 控制图标颜色光晕） */
+.t-attack{right:calc(20px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom));width:78px;height:78px;border-radius:20px;--c:#d9a35c}
+.t-attack .ticon{font-size:26px}
+.t-skill{right:112px;bottom:46px;--c:#5fa8c8}
+.t-burst{right:28px;bottom:118px;--c:#b98be0}
+.t-interact{right:172px;bottom:104px;--c:#77c283}
+.t-dodge{right:108px;bottom:164px;--c:#9aabc4}
+.t-jump{right:44px;bottom:204px;--c:#9fb0c8}
+
+/* 右侧环形菜单触发键 */
+.touch-radial{position:fixed;left:calc(14px + env(safe-area-inset-left));top:44%;transform:translateY(-50%)}
+.t-radial-trigger{position:static!important;width:56px;height:56px;border-radius:18px;font-size:24px}
+
+/* ===== 环形菜单（触屏「⋯」/ 电脑端 Tab） ===== */
+#radial-menu{position:fixed;inset:0;z-index:36;display:none;pointer-events:none}
+#radial-menu.on{display:block}
+#radial-menu:before{content:'';position:absolute;inset:0;pointer-events:auto;
+  background:radial-gradient(circle at 50% 50%,rgba(6,9,15,.26) 0%,rgba(3,5,9,.52) 62%)}
+#radial-menu .radial-ring{position:absolute;inset:0;pointer-events:none}
+#radial-menu .ritem-wrap{position:absolute;left:50%;top:50%;transform-origin:0 0;pointer-events:auto;touch-action:none}
+/* 半透明玻璃卡片：深底 + 细金边 + 彩色图标 */
+#radial-menu .ritem-wrap>.ritem{position:absolute;left:0;top:0;width:78px;height:78px;margin:-39px 0 0 -39px;
+  border-radius:18px;border:1px solid rgba(216,198,148,.42);padding:0;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  color:#e9e3d2;font-family:inherit;
+  background:linear-gradient(160deg,rgba(28,34,48,.55),rgba(10,13,20,.62));
+  -webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px);
+  box-shadow:0 6px 18px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.1);
+  transition:transform .1s ease-out,border-color .1s,background .1s;
+  animation:ritemIn .18s ease-out;-webkit-tap-highlight-color:transparent}
+#radial-menu .ricon{font-size:23px;line-height:1;color:var(--c);text-shadow:0 0 10px currentColor}
+#radial-menu .rname{font-size:10px;line-height:1;letter-spacing:.6px;color:#d7dbe4}
+#radial-menu .ritem-wrap.sel>.ritem{transform:scale(1.08);border-color:rgba(255,228,160,.95);
+  background:linear-gradient(160deg,rgba(58,50,32,.62),rgba(24,20,12,.72));
+  box-shadow:0 0 20px rgba(255,214,130,.45),inset 0 1px 0 rgba(255,255,255,.16)}
+#radial-menu .ritem-wrap.editing>.ritem{border-style:dashed;border-color:rgba(255,228,160,.95);
+  box-shadow:0 0 18px rgba(255,214,130,.55)}
+#radial-menu .radial-hub{position:absolute;transform:translate(-50%,-50%);padding:7px 14px;border-radius:10px;
+  background:rgba(12,16,24,.55);border:1px solid rgba(214,196,140,.42);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  color:#c9d3e2;font-size:11px;letter-spacing:1px;white-space:nowrap;
+  pointer-events:none;font-family:inherit;line-height:1.5}
+#radial-menu .radial-hub.hidden{display:none}
+@keyframes ritemIn{from{opacity:0;transform:scale(.55)}to{opacity:1;transform:scale(1)}}
+body.radial-active canvas{cursor:crosshair}
+
+/* 长按 3 秒后的编辑框（环下方，可改名称 / 换入口） */
+#radial-menu .radial-editbox{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);
+  width:min(340px,88vw);max-height:44vh;overflow:auto;display:none;
+  padding:10px 12px;border-radius:14px;
+  background:rgba(10,14,22,.62);border:1px solid rgba(216,198,148,.42);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  box-shadow:0 10px 30px rgba(0,0,0,.55);color:#d7dbe4;pointer-events:auto}
+#radial-menu .radial-editbox.on{display:block}
+.reb-head{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#d8c48f;letter-spacing:1px;margin-bottom:8px}
+.reb-done{padding:4px 12px;border-radius:8px;border:1px solid rgba(216,198,148,.6);background:rgba(58,50,32,.7);color:#ffe9b8;font-family:inherit;font-size:12px;cursor:pointer}
+.reb-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.reb-row label{font-size:11px;color:#9aa5b8;flex:0 0 auto}
+.reb-name{flex:1;min-width:0;padding:6px 8px;border-radius:8px;font-size:12px;font-family:inherit;
+  background:rgba(255,255,255,.06);border:1px solid rgba(216,198,148,.35);color:#f0ece0;outline:none}
+.reb-name:focus{border-color:rgba(255,228,160,.8)}
+.reb-chips{display:flex;flex-wrap:wrap;gap:6px}
+.reb-chip{display:flex;align-items:center;gap:3px;padding:5px 9px;border-radius:8px;cursor:pointer;
+  font-size:11px;font-family:inherit;color:#cfd6e2;
+  background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14)}
+.reb-chip.on{color:#ffe9b8;border-color:rgba(255,228,160,.85);background:rgba(58,50,32,.75)}
+.reb-chip span{font-size:13px;line-height:1}
+
+/* 环形菜单自定义（设置页） */
+.rc-title{margin:12px 0 2px;font-size:12px;font-weight:600;color:#d8c48f;letter-spacing:1px}
+.radial-cfg{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.rc-row{display:flex;align-items:center;gap:8px}
+.rc-name{width:72px;flex:0 0 auto;font-size:11px;color:#c9d3e2}
+.rc-row input[type=range]{flex:1;min-width:0;accent-color:#d8bd82;height:16px}
+.rc-deg{width:38px;flex:0 0 auto;text-align:right;font-size:11px;color:#8f9bb0}
+.rc-row input[type=color]{width:30px;height:22px;padding:0;border:1px solid rgba(214,196,140,.5);border-radius:4px;background:transparent}
+
+/* 小屏适配 */
+@media (max-width:480px){
+  .touch-joy{width:112px;height:112px}
+  .joy-knob{width:46px;height:46px;margin:-23px 0 0 -23px}
+  .tbtn{width:54px;height:54px}
+  .tbtn.sm{width:44px;height:44px}
+  .t-attack{width:66px;height:66px}
+  .t-radial-trigger{width:48px;height:48px;font-size:22px}
+}
+@media (max-width:380px){
+  .touch-cluster .tbtn{transform:scale(.86)}
+  .touch-joy{transform:scale(.88);left:8px;bottom:8px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="scene"></canvas>
+  <div id="vignette"></div>
+
+  <header id="topbar">
+    <button id="btn-ui-toggle" title="隐藏 / 显示菜单">☰ 界面</button>
+    <div class="brand">
+      <b>残响 · 锚点</b>
+      <span>ECHO : ANCHOR / PROTOTYPE v0.3</span>
+    </div>
+    <div id="resbar" class="resbar"></div>
+    <div class="top-actions">
+      <button class="ghost" id="btn-build" title="第五地图 · 家园构造（B 键切换）">家园建造</button>
+      <button class="ghost" id="btn-save" title="写入本地存档">存档</button>
+      <button class="ghost danger" id="btn-reset" title="清空本地存档">重置</button>
+    </div>
+  </header>
+
+  <div id="quest-tracker"></div>
+
+  <aside id="sidebar">
+    <div class="side-title">锚定者档案 <span id="player-name">00</span></div>
+    <nav id="nav">
+      <button class="nav-btn active" data-tab="home"><i>◈</i>总览</button>
+      <button class="nav-btn" data-tab="gacha"><i>✦</i>置换仪式</button>
+      <button class="nav-btn" data-tab="supply"><i>❖</i>锚定局补给站</button>
+      <button class="nav-btn" data-tab="stone"><i>◉</i>锚石洗练</button>
+      <button class="nav-btn" data-tab="char"><i>♙</i>角色</button>
+      <button class="nav-btn" data-tab="contain"><i>⚯</i>残响收容</button>
+      <button class="nav-btn" data-tab="map"><i>◇</i>区块地图</button>
+      <button class="nav-btn" data-tab="mini"><i>◈</i>残响小游戏</button>
+      <button class="nav-btn" data-tab="quest"><i>✧</i>主线</button>
+      <button class="nav-btn" data-tab="bag"><i>▤</i>背包</button>
+      <button class="nav-btn" data-tab="archive"><i>▦</i>锚定局档案</button>
+      <button class="nav-btn" data-tab="log"><i>≡</i>记录</button>
+      <button class="nav-btn" data-tab="settings"><i>⌨</i>设置</button>
+      <button class="nav-btn" data-tab="help" title="帮助 / 名词解释"><i>?</i>帮助</button>
+    </nav>
+    <div class="side-foot">
+      <div class="quote" id="side-quote">“其实我记下来了，关于你，我——”</div>
+      <div class="side-meta">柘 · 第七科记录员</div>
+    </div>
+  </aside>
+
+  <main id="panel"></main>
+
+  <div id="build-bar" class="build-bar"></div>
+  <div id="build-tip" class="build-tip">滚轮切换方块 · 左键对着地面/方块面放置（指哪建哪）· 左键拖动转视角 · 右键挖方块 · R 旋转 · 面板可收起 · B 退出</div>
+
+  <div id="bottomhud">
+    <div class="hud-left">
+      <span class="key">W A S D</span> 移动
+      <span class="key">左键</span> 普攻
+      <span class="key">E</span> 采集 / 交互
+      <span class="key">Shift / 空格</span> 闪避
+      <span class="key">C</span> 跳跃
+      <span class="key">P</span> 溺域浮筏
+      <span class="key">Tab</span> 切人
+      <span class="key">左键拖动</span> 转视角
+      <span class="key">Alt</span> 显鼠标
+    </div>
+    <div class="hud-right" id="team-hud"></div>
+  </div>
+  <div id="buff-hud"></div>
+  <div id="fish-alert-layer"></div>
+  <div id="zone-warn" class="hidden"></div>
+  <div id="cage-depth" class="hidden"><b>记忆囚笼</b><span>深度 0 / 190 m</span><i></i></div>
+  <div id="cage-notes"></div>
+  <div id="rogue-hud" class="hidden"></div>
+
+  <div id="interact-hint" class="hidden"></div>
+  <div id="toast-layer"></div>
+  <div id="reveal-layer" class="hidden"></div>
+  <div id="vn-layer" class="hidden"></div>
+  <div id="cine-layer" class="hidden">
+    <video id="intro-video" playsinline webkit-playsinline preload="auto" x5-playsinline></video>
+    <div id="cine-caption"></div>
+    <button id="cine-skip" class="cine-skip">点击跳过 <span>›</span></button>
+    <div id="cine-flash"></div>
+  </div>
+  <div id="fade"></div>
+  <div id="title-screen" class="hidden">
+    <div class="title-glow"></div>
+    <div class="title-inner">
+      <h1 class="title-name">残响：锚点</h1>
+      <p class="title-sub">ECHO · ANCHOR　/　记忆拓印</p>
+      <div class="title-menu">
+        <button class="title-btn primary" data-title="start">接入残响</button>
+        <button class="title-btn" data-title="credits">致谢</button>
+        <button class="title-btn" data-title="settings">设置</button>
+        <button class="title-btn danger" data-title="exit">退出锚定</button>
+      </div>
+      <p class="title-foot">此段残响，由孤身一人于溺域中拓印而成</p>
+    </div>
+    <div id="credits-screen" class="hidden">
+      <div class="credits-mask"></div>
+      <div class="credits-scroll" id="credits-scroll"></div>
+      <button id="credits-skip" class="cine-skip">跳过 ›</button>
+    </div>
+    <div id="title-settings" class="hidden">
+      <div class="ts-head"><b>设置</b><button class="title-btn" id="title-settings-close" style="width:110px;padding:8px 0;font-size:13px">返回</button></div>
+      <div id="title-settings-body"></div>
+    </div>
+  </div>
+</div>
+
+<script src="vendor/three.min.js"></script>
+<script src="vendor/postfx/CopyShader.js"></script>
+<script src="vendor/postfx/LuminosityHighPassShader.js"></script>
+<script src="vendor/postfx/EffectComposer.js"></script>
+<script src="vendor/postfx/ShaderPass.js"></script>
+<script src="vendor/postfx/MaskPass.js"></script>
+<script src="vendor/postfx/RenderPass.js"></script>
+<script src="vendor/postfx/UnrealBloomPass.js"></script>
+<script src="story-data.js?v=20261207i"></script>
+<script src="config.js?v=20261211b"></script>
+<script src="scene-art.js?v=20261211b"></script>
+<script src="char3d.js?v=20261210d"></script>
+<script src="game.js?v=20261211b"></script>
+</body>
+</html>

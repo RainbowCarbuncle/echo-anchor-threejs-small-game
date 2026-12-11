@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>ref3d contact sheet</title>
+<style>body{margin:0;background:#111;font-family:sans-serif}.g{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:8px}
+.c{background:#222;border-radius:6px;overflow:hidden}.c img{width:100%;display:block}.c b{display:block;color:#fff;font-size:12px;padding:4px 6px;background:#000}</style>
+</head><body><div class="g" id="g"></div>
+<script>
+var list=['mc_f','mc_m','bailu','banfen','sicheng','cesier','fusong','cigu','shiyin','wuyan','moxi','zhe','chenzhong','louke','liao','yannv','chengtuo','kongweng','zhiyuan','zhishuang','boss','weide','aila','liya','mona','lailun','nilv'];
+var g=document.getElementById('g');
+list.forEach(function(s){var d=document.createElement('div');d.className='c';
+var im=document.createElement('img');im.src='assets/ref3d/'+s+'.png';
+var b=document.createElement('b');b.textContent=s;
+d.appendChild(im);d.appendChild(b);g.appendChild(d);});
+</script></body></html>
